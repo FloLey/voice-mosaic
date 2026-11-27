@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from voicemosaic.audio import freq_to_midi, load_audio, midi_to_freq, midi_to_name, steady_pitch
+from voicemosaic.audio import freq_to_midi, load_audio, midi_to_freq, midi_to_name, steady_pitch, take_mark
 
 SR = 44100
 MAX_SOUND_S = 20.0          # a file of a "sounds" library is one sound (a note, a noise), not a whole piece
@@ -159,8 +159,11 @@ class Library:
         if peak < 0.003:
             raise ValueError("take almost silent: check the microphone")
         warning = "too loud: the sound clips, move away from the microphone" if peak > 0.99 else ""
-        s.pop("freq", None), s.pop("cents", None)
+        s.pop("freq", None), s.pop("cents", None), s.pop("mark", None)
         if s["midi"] is not None:
+            mark = take_mark(y, SR, midi_to_freq(s["midi"]))
+            if mark is not None:
+                s["mark"] = mark
             f0, a, b = steady_pitch(y, SR, midi_to_freq(s["midi"]))
             if f0 <= 0:
                 warning = warning or "no held note found in the take"
@@ -201,7 +204,7 @@ class Library:
         s = self.sounds[i]
         self.audio_path(i).unlink(missing_ok=True)
         self.video_path(i).unlink(missing_ok=True)
-        for k in ("freq", "cents", "seconds", "at", "video"):
+        for k in ("freq", "cents", "mark", "seconds", "at", "video"):
             s.pop(k, None)
         s["recorded"] = False
         self.save()

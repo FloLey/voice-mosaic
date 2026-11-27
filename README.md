@@ -4,15 +4,28 @@ Record your voice sound by sound, then rebuild any sound (a song, a sentence) by
 each other. No recording is ever modified: never transposed, never stretched. Everything you hear in the result is
 your voice.
 
-## Install and run
+## Start
 
 You need [uv](https://docs.astral.sh/uv/) and [FFmpeg](https://ffmpeg.org/) (to read mp3, m4a… and for the video).
+On a Mac: `brew install uv ffmpeg`.
+
+One command, from the folder of the project:
 
 ```bash
-uv sync
-uv run voice-mosaic          # then open http://127.0.0.1:8075
-uv run pytest                # the tests
+uv run voice-mosaic
 ```
+
+The first time, it installs Python and the libraries by itself (about a minute). Then it starts the app and opens
+http://127.0.0.1:8075 in your browser. `Ctrl+C` in the terminal stops it. Nothing leaves your computer.
+
+| Option | What it does |
+|---|---|
+| `--port 9000` | Another port than 8075. |
+| `--host 0.0.0.0` | Also reachable from the other devices of your network. A phone's browser only gives the microphone to an `https` page, so recording from a phone needs an https address in front (for example `tailscale serve`). |
+| `--no-browser` | Does not open the page. |
+| `VOICE_MOSAIC_DATA=/path uv run voice-mosaic` | Keeps the libraries and results in another folder than `data/`. |
+
+The tests: `uv run pytest`.
 
 ## 1. Record (the "Record" tab)
 
@@ -20,8 +33,8 @@ A **library** is a set of sounds. There are two kinds.
 
 ### A voice library, recorded sound by sound
 
-1. **New library**: give a name and click **Find my range**: sing your lowest note, then your highest (you can
-   correct them by hand). The app deduces the rest and draws up the list of sounds to record (about 200 for two
+1. **New library**: give a name, then either let the app measure your range (you sing your lowest note, then your
+   highest) or, if you know it, give the two notes yourself. The app deduces the rest and draws up the list of sounds to record (about 200 for two
    octaves in French, 260 in English):
    - two vowels ("aah" and "ooo") sung on every note of your range;
    - the other vowels on one octave around where your voice speaks (taken as a third of the way up your range);
@@ -34,9 +47,13 @@ A **library** is a set of sounds. There are two kinds.
    seconds.
 3. The **graph** shows the pitch you sing, live, over the last six seconds: stay in the green band. The background
    turns red while a take is being recorded.
-4. A green chip = recorded; orange = recorded but closer to another note. You can replay, redo or delete each
-   take. "By hand" records without waiting for the note.
-5. **Film my face too** (off by default) also keeps a small silent video of each take, for whoever wants to make a
+4. Each held note gets a **mark out of 100**, on its best second: 40 points for being on the note, 40 for holding
+   it steady, 20 for an even volume. The mark is written on the sound's chip (green from 70, orange below: sing it
+   again), and the list of series shows what is done and the average mark of each series. You can replay, redo or
+   delete each take. "By hand" records without waiting for the note.
+5. **Keep the note in my headphones while I sing** plays the note for as long as the app listens. With headphones
+   only: on loudspeakers the microphone would record it with your voice.
+6. **Film my face too** (off by default) also keeps a small silent video of each take, for whoever wants to make a
    film out of it later.
 
 Tips: a quiet room, always the same distance to the microphone, not too loud (the app warns when the sound clips).
@@ -68,7 +85,14 @@ With 200 sounds, 20 seconds of music take about 10 seconds to compute, a 4-minut
 The result lets you listen to the original and to the rebuilt sound, with a few figures: how many sounds were
 used, how many play at once, the mean length of a sound, and two measures between 0 and 100 % (lower is better):
 **extra** (what is heard in the copy and is not in the original) and **missing** (what is in the original and the
-copy lacks). They compare spectrograms; they do not replace listening.
+copy lacks). Both are given twice:
+
+- **As the ear judges it**: on loudness, counting only the part of a gap that sticks out, and ignoring an extra
+  sound that a louder one next to it hides. A good copy of a song is under 10 %.
+- **Strict, on the spectrogram**: any place where the copy is more than 6 dB away from the original counts in
+  full. The same copy is often at 20 to 30 %.
+
+They compare spectrograms; they do not replace listening.
 
 A long sound is rebuilt in blocks of 20 seconds that overlap by one second and are crossfaded, so a recording
 never plays across the join between two blocks.
@@ -115,7 +139,7 @@ from voicemosaic.engine import SR, Settings, rebuild
 
 target = load_audio("song.mp3", SR)
 sounds = [load_audio(p, SR) for p in ["a.wav", "b.wav"]]
-copy, info = rebuild(target, sounds, Settings(seg=0.5, layers=20))
+copy, info = rebuild(target, sounds, Settings(seg=0.2, layers=20))
 ```
 
 The starting idea comes from Driedger, Prätzlich and Müller, "Let It Bee: Towards NMF-inspired Audio Mosaicing"

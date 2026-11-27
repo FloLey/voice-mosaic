@@ -124,6 +124,31 @@ def steady_pitch(y: np.ndarray, sr: int, near: float = 0.0) -> tuple[float, floa
     return float(np.median(f0[a:a + n])), a * hop / sr, (a + n) * hop / sr + win / sr / 2
 
 
+def take_mark(y: np.ndarray, sr: int, target: float) -> int | None:
+    """A mark out of 100 for a held note, on its best second: 100, minus up to 40 for being off the note (50 cents
+    = all 40), up to 40 for wobbling (a range of 100 cents = all 40) and up to 20 for an uneven volume (4 dB = all
+    20), scaled down when part of that second has no clear pitch. None when no note is held."""
+    fmin, fmax = max(40.0, target / 2.2), target * 2.2
+    win, hop = int(2.5 * sr / fmin) * 2, int(0.02 * sr)
+    starts = range(0, max(1, len(y) - win), hop)
+    f0 = np.array([yin(y[a:a + win], sr, fmin, fmax)[0] if a + win <= len(y) else 0.0 for a in starts])
+    db = np.array([10 * np.log10(float(np.mean(y[a:a + win] ** 2)) + 1e-12) for a in starts])
+    loud = (db > db.max() - 20) & (db > -80)                 # the quiet edges and silence have no pitch worth marking
+    cents = np.where((f0 > 0) & loud, 1200 * np.log2(np.maximum(f0, 1e-9) / target), np.nan)
+    n = min(len(f0), int(round(1.0 * sr / hop)))
+    best = None
+    for a in range(0, len(f0) - n + 1, 5):
+        c = cents[a:a + n]
+        c = c[~np.isnan(c)]
+        if len(c) < max(5, n // 2):
+            continue
+        off, wobble = float(np.mean(np.abs(c))), float(np.percentile(c, 95) - np.percentile(c, 5))
+        raw = 100 - 40 * min(off / 50, 1) - 40 * min(wobble / 100, 1) - 20 * min(float(np.std(db[a:a + n])) / 4, 1)
+        mark = round(max(0.0, raw) * min(1.0, len(c) / n / 0.9))
+        best = mark if best is None else max(best, mark)
+    return best
+
+
 # ---------------------------------------------------------------------------
 # measures of a reconstruction against its target
 # ---------------------------------------------------------------------------
@@ -148,3 +173,38 @@ def extra_missing(target: np.ndarray, copy: np.ndarray, sr: int) -> tuple[float,
     Af, Bf = np.maximum(A, A.max() - 60), np.maximum(B, A.max() - 60)
     Ap, Bp = 10 ** (Af / 10), 10 ** (Bf / 10)
     return float(Bp[(Bf - Af) > 6].sum() / Bp.sum()), float(Ap[(Af - Bf) > 6].sum() / Ap.sum())
+
+
+def heard_extra_missing(target: np.ndarray, copy: np.ndarray, sr: int) -> tuple[float, float]:
+    """The same two shares as the ear would judge them, on 48 mel bands (40 Hz to 16 kHz) of loudness (power ** 0.3):
+    missing = the loudness the copy lacks; extra = the loudness the copy has above what the original masks (a sound
+    hides weaker ones in the bands next to it). Only the part of a gap that sticks out counts, and the copy is set
+    to the volume that fits best. Both are divided by the loudness of the original."""
+    st = STFTSettings(sr, 4096, 1323, fmin=0.0, fmax=sr / 2)
+    mel = lambda f: 2595 * np.log10(1 + f / 700)
+    edges = 700 * (10 ** (np.linspace(mel(40.0), mel(16000.0), 50) / 2595) - 1)
+    freqs = np.fft.rfftfreq(st.n_fft, 1 / sr)
+    up = (freqs[None, :] - edges[:-2, None]) / np.maximum(edges[1:-1, None] - edges[:-2, None], 1e-9)
+    down = (edges[2:, None] - freqs[None, :]) / np.maximum(edges[2:, None] - edges[1:-1, None], 1e-9)
+    bank = np.clip(np.minimum(up, down), 0, None).astype(np.float32)
+    power = lambda y: bank @ (np.abs(stft(y, st)) ** 2)
+    loud = lambda p: np.power(np.maximum(p, 0.0) + 1e-12, 0.3)
+    T, R = power(target), power(copy)
+    n = min(T.shape[1], R.shape[1])
+    floor = float(T.max()) * 1e-6
+    T, R = np.maximum(T[:, :n], floor), R[:, :n]
+    db = 10 * np.log10(T + 1e-12)
+    mask = db.copy()
+    for d in range(1, 6):
+        mask[d:] = np.maximum(mask[d:], db[:-d] - 12.0 * d)      # a low band masks the bands above it
+        mask[:-d] = np.maximum(mask[:-d], db[d:] - 27.0 * d)     # and, less, the bands below
+    cT = loud(T)
+    cM = np.maximum(loud(10 ** ((mask - 12.0) / 10)), cT)
+    best = None
+    for g_db in np.arange(-12, 12.1, 1.0):
+        cR = loud(np.maximum(R * 10 ** (g_db / 10), floor))
+        under, over = float((np.maximum(cT - cR, 0) ** 2).sum()), float((np.maximum(cR - cM, 0) ** 2).sum())
+        if best is None or under + over < best[0] + best[1]:
+            best = (over, under)
+    total = float((cT ** 2).sum())
+    return best[0] / total, best[1] / total

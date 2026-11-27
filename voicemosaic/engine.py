@@ -328,7 +328,7 @@ def render(H: np.ndarray, gains_norm: np.ndarray, sound_of: np.ndarray, frame_of
 
 @dataclass
 class Settings:
-    seg: float = 0.5         # a recording plays at least this long (seconds)
+    seg: float = 0.2         # a recording plays at least this long (seconds)
     layers: int = 20         # about this many recordings at once (a few more may overlap for a moment)
     follow: float = 0.03     # the volume of a recording follows the target in steps of this (0 = one volume)
     size: str = "music"      # "music": 93 ms frames; "speech": 46 ms frames (for things that move fast)

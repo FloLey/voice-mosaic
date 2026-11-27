@@ -39,12 +39,25 @@ async function loadLibs(open) {
   open = open || $("lib").value;
   $("lib").innerHTML = libs.map((l) => `<option value="${l.id}">${esc(l.name)} (${count(l)})</option>`).join("");
   if (open && libs.some((l) => l.id === open)) $("lib").value = open;
+  const all = libs.reduce((n, l) => n + l.recorded, 0);
+  $("lib-count").textContent = !libs.length ? "No library yet: create your first one below."
+    : `You have ${libs.length} ${libs.length > 1 ? "libraries" : "library"}, ${all} recorded sound${all === 1 ? "" : "s"} in all.`;
   const ticked = new Set([...document.querySelectorAll("#rb-libs input:checked")].map((x) => x.value));
-  $("rb-libs").innerHTML = libs.map((l, k) => `<label class="check"><input type="checkbox" value="${l.id}"
-    ${ticked.size ? (ticked.has(l.id) ? "checked" : "") : k === 0 ? "checked" : ""}> ${esc(l.name)} (${count(l)})</label>`).join("");
+  const first = (libs.find((l) => l.recorded) || {}).id;            // by default, the first library that has sounds
+  $("rb-libs").innerHTML = libs.map((l) => `<label class="check"><input type="checkbox" value="${l.id}" data-name="${esc(l.name)}"
+    ${l.recorded ? "" : "disabled"} ${l.recorded && (ticked.size ? ticked.has(l.id) : l.id === first) ? "checked" : ""}>
+    ${esc(l.name)} <span class="muted">${l.recorded ? count(l) : "empty"}</span></label>`).join("");
+  rbSummary();
   $("new").hidden = libs.length > 0;
   if (libs.length) await openLib($("lib").value);
 }
+
+function rbSummary() {                                   // what the closed drop-down says
+  const on = [...document.querySelectorAll("#rb-libs input:checked")].map((x) => x.dataset.name);
+  $("rb-summary").textContent = !on.length ? "Choose one or more libraries" : on.length <= 2 ? on.join(" + ") : `${on.length} libraries`;
+}
+$("rb-libs").onchange = rbSummary;
+document.addEventListener("click", (e) => { if (!$("rb-drop").contains(e.target)) $("rb-drop").open = false; });
 
 async function openLib(id) {
   LIB = await api(`/api/libraries/${id}`);
@@ -62,23 +75,55 @@ async function openLib(id) {
 
 const sound = () => (LIB && SEL !== null ? LIB.sounds[SEL] : null);
 
+const average = (xs) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
+const marks = (xs) => xs.filter((x) => x.recorded && x.mark != null).map((x) => x.mark);
+
 function select(i) {
   SEL = i;
   const s = sound();
-  if ($("group").value !== s.group) $("group").value = s.group;
-  $("progress").textContent = `${LIB.sounds.filter((x) => x.recorded).length} of ${LIB.sounds.length} sounds recorded`;
-  $("chips").innerHTML = "";
-  for (const x of LIB.sounds.filter((x) => x.group === s.group)) {
+  $("group").value = s.group;
+  const done = LIB.sounds.filter((x) => x.recorded), all = average(marks(LIB.sounds));
+  $("progress").textContent = `${done.length} of ${LIB.sounds.length} sounds recorded` + (all === null ? "" : ` · average mark ${all}/100`);
+  // the series, each with what is done and its average mark
+  $("series").innerHTML = "";
+  for (const g of [...new Set(LIB.sounds.map((x) => x.group))]) {
+    const xs = LIB.sounds.filter((x) => x.group === g), n = xs.filter((x) => x.recorded).length, avg = average(marks(xs));
     const b = document.createElement("button");
-    b.className = "chip" + (x.recorded ? (Math.abs(x.cents || 0) > 50 ? " warn" : " done") : "") + (x.id === i ? " sel" : "");
-    b.textContent = x.note || x.sound;
+    b.className = "sess" + (g === s.group ? " sel" : "") + (n === xs.length ? " full" : "");
+    b.innerHTML = `<span class="t">${esc(g)}</span><span class="n">${n}/${xs.length}</span>` +
+      `<span class="avg${avg !== null && avg < 70 ? " low" : ""}">${avg === null ? "" : avg}</span>`;
+    b.onclick = () => { stopRecording(); select((xs.find((x) => !x.recorded) || xs[0]).id); };
+    $("series").append(b);
+  }
+  // the sounds of this series, each with its mark
+  const inGroup = LIB.sounds.filter((x) => x.group === s.group);
+  $("chips-title").textContent = s.group;
+  $("chips").innerHTML = "";
+  for (const x of inGroup) {
+    const b = document.createElement("button"), bad = x.mark != null ? x.mark < 70 : Math.abs(x.cents || 0) > 50;
+    b.className = "chip" + (x.recorded ? (bad ? " warn" : " done") : "") + (x.id === i ? " sel" : "");
+    b.innerHTML = `<b>${esc(x.note || x.sound)}</b><small>${!x.recorded ? "&nbsp;" : x.mark != null ? x.mark : "✓"}</small>`;
     b.onclick = () => { stopRecording(); select(x.id); };
     $("chips").append(b);
   }
-  $("ask").textContent = s.midi !== null ? `Sing “${s.say}” on ${s.note}` : `Make the sound “${s.say}”`;
+  $("ask").innerHTML = s.midi !== null ? `Sing <em>${esc(s.say)}</em> on <em>${s.note}</em>` : `Make the sound <em>${esc(s.say)}</em>`;
   $("tone").disabled = s.midi === null;
-  $("replay").disabled = $("delete").disabled = !s.recorded;
+  drone();
+  $("replay").hidden = $("delete").hidden = !s.recorded;
+  $("delete").textContent = "Delete"; delete $("delete").dataset.sure;
+  const name = s.note ? `${s.note}, “${s.say}”` : `“${s.say}”`;
+  $("take-info").textContent = !s.recorded ? `${name}: not recorded yet.` : `${name}: ` +
+    [s.mark != null ? `mark ${s.mark}/100` : "", s.cents !== undefined ? `${s.cents > 0 ? "+" : ""}${s.cents} cents` : "", `${s.seconds} s`].filter(Boolean).join(" · ");
   $("held").style.width = "0";
+  if (!MIC.ctx) { idleGraph(); micEarly(); }
+}
+
+function idleGraph() {                                   // before the microphone is on
+  const c = $("graph"), g = c.getContext("2d");
+  g.fillStyle = "#15171a"; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = "#9a9ea8"; g.font = "15px system-ui"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText("Press Record: your pitch is drawn here as you sing", c.width / 2, c.height / 2);
+  g.textAlign = "start";
 }
 
 function nextTodo() {
@@ -145,16 +190,24 @@ for (const id of ["new-low", "new-high"]) {
   $(id).onchange = newCount;
 }
 $("new-low").value = 45; $("new-high").value = 64;
+let MEASURED = false;                                    // the range has been sung in this form
+const rangeHow = () => document.querySelector("[name=range-how]:checked").value;
+for (const r of document.querySelectorAll("[name=range-how]")) r.onchange = () => newCount();
 async function newCount() {                              // the languages, and how many sounds this range asks for
   const voice = $("new-kind").value === "voice";
   $("new-notes").hidden = !voice;
+  $("new").querySelector("[type=submit]").disabled = false;
   if (!voice) { $("new-count").textContent = ""; return; }
+  const known = rangeHow() === "known";
+  $("range-known").hidden = !known; $("range-measure").hidden = known;
   const [low, high] = [$("new-low").value, $("new-high").value].map(Number).sort((a, b) => a - b);
   const langs = await api(`/api/languages?low=${low}&high=${high}`);
   const mine = $("new-lang").value || localStorage.getItem("lang") || (navigator.language || "en").slice(0, 2);
   $("new-lang").innerHTML = langs.map((l) => `<option value="${l.id}">${esc(l.name)}</option>`).join("");
   $("new-lang").value = langs.some((l) => l.id === mine) ? mine : "en";
-  $("new-count").textContent = `${langs.find((l) => l.id === $("new-lang").value).sounds} sounds to record`;
+  const ready = known || MEASURED;                     // nothing to create before the range is given or measured
+  $("new").querySelector("[type=submit]").disabled = !ready;
+  $("new-count").textContent = ready ? `${langs.find((l) => l.id === $("new-lang").value).sounds} sounds to record` : "";
 }
 $("new-kind").onchange = newCount;
 $("new-lang").onchange = () => { localStorage.setItem("lang", $("new-lang").value); newCount(); };
@@ -166,6 +219,8 @@ $("new").onsubmit = async (e) => {
     const l = await api("/api/libraries", { method: "POST", body: form({ name: $("new-name").value, kind: $("new-kind").value, lang: $("new-lang").value,
       low: Math.min($("new-low").value, $("new-high").value), high: Math.max($("new-low").value, $("new-high").value) }) });
     $("new").hidden = true;
+    MEASURED = false; $("range-go").textContent = "Start"; $("range-result").hidden = true;
+    $("range-status").textContent = "You will sing your lowest note, then your highest.";
     await loadLibs(l.id);
   } catch (err) { $("new-count").textContent = err.message; }
 };
@@ -176,7 +231,7 @@ const heldNote = () => new Promise((resolve) => { MEASURE = { resolve, midi: nul
 $("range-go").onclick = async () => {
   const say = (t) => { $("range-status").textContent = t; };
   try { await ensureMic(); } catch (e) { return say(e.message); }
-  $("range-go").disabled = true;
+  $("range-go").disabled = true; $("range-result").hidden = true;
   say("Sing your lowest note and hold it…");
   const low = await heldNote();
   $("new-low").value = low;
@@ -186,8 +241,9 @@ $("range-go").onclick = async () => {
   let high = await heldNote();
   while (high <= low + 4) { say(`That was ${midiName(high)}, too close to your lowest. Sing your highest note…`); high = await heldNote(); }
   $("new-high").value = high;
-  say(`Your range: ${midiName(low)} to ${midiName(high)}. Correct it below if it looks wrong.`);
-  $("range-go").disabled = false;
+  say("Measured:"); $("range-result").textContent = `${midiName(low)} to ${midiName(high)}`; $("range-result").hidden = false;
+  $("range-go").disabled = false; $("range-go").textContent = "Measure again";
+  MEASURED = true;
   newCount();
 };
 
@@ -214,10 +270,22 @@ async function ensureMic() {
   const silent = MIC.ctx.createGain();
   silent.gain.value = 0;
   MIC.node.connect(silent).connect(MIC.ctx.destination);      // keeps the tap running, plays nothing
-  await plugMic();
+  try { await plugMic(); }
+  catch (e) { MIC.ctx.close(); MIC.ctx = null; throw e; }     // refused: the next press asks again, nothing stays half open
   await fillMics();
   setInterval(tick, 60);
 }
+
+// The graph is live as soon as the page may listen (microphone already allowed), without waiting for "Record".
+async function micEarly() {
+  if (MIC.ctx || MIC.opening) return;
+  try {
+    if ((await navigator.permissions.query({ name: "microphone" })).state !== "granted") return;
+    MIC.opening = true;
+    await ensureMic();
+  } catch (e) { /* the Record button will ask */ } finally { MIC.opening = false; }
+}
+document.addEventListener("pointerdown", () => { if (MIC.ctx && MIC.ctx.state !== "running") MIC.ctx.resume(); else micEarly(); });
 
 async function plugMic() {
   const id = localStorage.getItem("mic") || "";
@@ -300,7 +368,30 @@ function setMode(m) {
   $("arm").classList.toggle("live", m === "rec" || m === "manual");
   $("manual").textContent = m === "manual" ? "End the take" : "By hand";
   $("manual").disabled = m === "wait" || m === "rec" || m === "send";
+  drone();
 }
+
+// The note to sing, held in the headphones for as long as the app listens or records (option). On loudspeakers the
+// microphone would hear it and take it for the voice, hence the headphones.
+let DRONE = null;        // {osc, gain}
+function drone() {
+  const s = LIB && SEL !== null ? sound() : null;
+  const on = $("drone-on").checked && MIC.ctx && s && s.midi !== null && ["wait", "rec", "manual"].includes(REC.mode);
+  if (!on) {
+    if (DRONE) { const d = DRONE, t = MIC.ctx.currentTime; DRONE = null; d.gain.gain.setTargetAtTime(0, t, 0.03); d.osc.stop(t + 0.3); }
+    return;
+  }
+  const t = MIC.ctx.currentTime;
+  if (!DRONE) {
+    DRONE = { osc: MIC.ctx.createOscillator(), gain: MIC.ctx.createGain() };
+    DRONE.osc.type = "triangle"; DRONE.gain.gain.value = 0;
+    DRONE.osc.connect(DRONE.gain).connect(MIC.ctx.destination); DRONE.osc.start();
+    DRONE.gain.gain.setTargetAtTime(0.15, t, 0.05);
+  }
+  DRONE.osc.frequency.value = midiFreq(s.midi);
+}
+$("drone-on").onchange = () => { localStorage.setItem("drone", $("drone-on").checked ? "1" : ""); drone(); };
+$("drone-on").checked = localStorage.getItem("drone") === "1";
 function stopRecording() { if (REC.mode !== "idle") { setMode("idle"); videoStop(); status(""); } }
 
 $("arm").onclick = async () => {
@@ -364,7 +455,7 @@ async function send(a, b, auto = false) {
   try {
     const r = await api(`/api/libraries/${LIB.id}/sounds/${s.id}`, { method: "POST", body });
     LIB.sounds[s.id] = r;
-    const what = r.note ? `${r.note}${r.cents !== undefined ? `, ${r.cents > 0 ? "+" : ""}${r.cents} cents` : ""}` : `“${r.say}”`;
+    const what = r.note ? `${r.note}${r.mark != null ? `, ${r.mark}/100` : ""}${r.cents !== undefined ? `, ${r.cents > 0 ? "+" : ""}${r.cents} cents` : ""}` : `“${r.say}”`;
     const next = nextTodo();
     if (r.warning || !auto || !next) {                   // something to look at, or nothing left: stop here
       setMode("idle"); select(s.id);
@@ -381,13 +472,13 @@ $("replay").onclick = () => { stopRecording(); new Audio(`/api/libraries/${LIB.i
 $("delete").onclick = async () => {
   if ($("delete").dataset.sure !== String(SEL)) {        // two clicks: a take cannot be brought back
     $("delete").dataset.sure = SEL; $("delete").textContent = "Really delete?";
-    return setTimeout(() => { $("delete").dataset.sure = ""; $("delete").textContent = "Delete the take"; }, 3000);
+    return setTimeout(() => { $("delete").dataset.sure = ""; $("delete").textContent = "Delete"; }, 3000);
   }
-  $("delete").dataset.sure = ""; $("delete").textContent = "Delete the take";
+  $("delete").dataset.sure = ""; $("delete").textContent = "Delete";
   stopRecording();
   await api(`/api/libraries/${LIB.id}/sounds/${SEL}`, { method: "DELETE" });
   const s = sound();
-  for (const k of ["freq", "cents", "seconds", "at", "video"]) delete s[k];
+  for (const k of ["freq", "cents", "mark", "seconds", "at", "video"]) delete s[k];
   s.recorded = false;
   select(SEL);
 };
@@ -435,7 +526,18 @@ function drawGraph(h, pitched) {
     g.stroke();
     g.fillStyle = "#9a9ea8"; g.fillText("loud", 6, 12); g.fillText("quiet", 6, H - 12);
   }
-  $("heard").textContent = h.f0 ? `I hear ${midiName(freqMidi(h.f0))} (${h.f0.toFixed(0)} Hz)` : h.db > -45 ? "I hear a sound without a note" : "Silence";
+  let heard = h.db > -45 ? "A sound without a note" : "Silence", cls = "";
+  if (h.f0) {
+    const m = freqMidi(h.f0), near = Math.round(m);
+    heard = `You sing ${midiName(near)}`;
+    if (pitched) {
+      const c = Math.round(100 * (m - sound().midi));
+      cls = Math.abs(c) <= 50 ? "ok" : "off";
+      heard += near !== sound().midi ? `: go ${c < 0 ? "up" : "down"} to ${sound().note}`
+        : Math.abs(c) <= 15 ? ": right on the note" : `: ${Math.abs(c)} cents too ${c < 0 ? "low" : "high"}`;
+    }
+  }
+  $("heard").textContent = heard; $("heard").className = cls;
 }
 
 // ---------- optional picture of the face: one small video per take, kept beside the sound
@@ -471,6 +573,43 @@ function videoStop() {
 }
 
 // ------------------------------------------------------------------ rebuilding a sound
+// The sound chosen can be played here, and the part to rebuild picked by ear: "Start here" / "End here" take the
+// position of the player. The file is read by the browser itself, nothing is sent before "Rebuild".
+const RBA = $("rb-audio");
+let rbStop = null;                                       // while "Play the chosen part" runs: where to stop (s)
+function rbInfo() {
+  const d = RBA.duration, a = Number($("rb-start").value) || 0, n = Number($("rb-length").value) || 0;
+  if (!isFinite(d)) { $("rb-info").textContent = ""; return; }
+  const b = n > 0 ? Math.min(d, a + n) : d;
+  $("rb-info").textContent = `Whole sound: ${d.toFixed(1)} s · chosen part: ${a.toFixed(1)} to ${b.toFixed(1)} s (${Math.max(0, b - a).toFixed(1)} s)`;
+}
+$("rb-file").onchange = () => {
+  const f = $("rb-file").files[0];
+  if (RBA.src) URL.revokeObjectURL(RBA.src);
+  $("rb-listen").hidden = !f; rbStop = null;
+  if (f) RBA.src = URL.createObjectURL(f); else RBA.removeAttribute("src");
+};
+RBA.onloadedmetadata = rbInfo;
+RBA.onerror = () => { if (RBA.src) $("rb-info").textContent = "This browser cannot play this file (it can still be rebuilt)."; };
+RBA.ontimeupdate = () => { if (rbStop !== null && RBA.currentTime >= rbStop) { RBA.pause(); rbStop = null; } };
+RBA.onpause = () => { rbStop = null; };
+$("rb-start").oninput = $("rb-length").oninput = rbInfo;
+$("rb-here").onclick = () => {
+  const a = Number($("rb-start").value) || 0, n = Number($("rb-length").value) || 0, t = Math.round(RBA.currentTime * 10) / 10;
+  $("rb-start").value = t;
+  if (n > 0) $("rb-length").value = Math.max(1, Math.round((a + n - t) * 10) / 10);      // the end stays where it was
+  rbInfo();
+};
+$("rb-end").onclick = () => {
+  const a = Number($("rb-start").value) || 0, t = RBA.currentTime;
+  if (t - a < 0.5) { $("rb-info").textContent = "The end must come after the start."; return; }
+  $("rb-length").value = Math.round((t - a) * 10) / 10; rbInfo();
+};
+$("rb-part").onclick = async () => {
+  const a = Number($("rb-start").value) || 0, n = Number($("rb-length").value) || 0;
+  RBA.currentTime = a; rbStop = n > 0 ? a + n : null;
+  if (RBA.paused) await RBA.play();
+};
 $("rb").onsubmit = async (e) => {
   e.preventDefault();
   $("rb-go").disabled = true;
@@ -503,8 +642,8 @@ async function loadResults() {
         <div><dt>Sounds used</dt><dd>${r.sounds_used} of ${r.takes}</dd></div>
         <div><dt>At once</dt><dd>${r.at_once} on average, ${r.max_at_once} at most</dd></div>
         <div><dt>Mean length of a sound</dt><dd>${r.mean_length_s} s</dd></div>
-        <div><dt>Extra</dt><dd>${pct(r.extra)}</dd></div>
-        <div><dt>Missing</dt><dd>${pct(r.missing)}</dd></div>
+        <div><dt>As the ear judges it</dt><dd>${pct(r.heard_extra)} extra, ${pct(r.heard_missing)} missing</dd></div>
+        <div><dt>Strict, on the spectrogram</dt><dd>${pct(r.extra)} extra, ${pct(r.missing)} missing</dd></div>
       </dl>
       <a href="/api/results/${r.id}/copy.wav" download>Download the rebuilt sound</a>
     </section>`).join("");

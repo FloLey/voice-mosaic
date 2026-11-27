@@ -3,7 +3,7 @@
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, sans-serif; }
 header { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 h1 { font-size: 20px; margin: 0; }
-main { max-width: 760px; margin: 0 auto; padding: 16px; }
+main { max-width: 1040px; margin: 0 auto; padding: 16px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 16px; margin: 12px 0; }
@@ -43,3 +43,53 @@ input::placeholder { color: var(--muted); }
 .result dt { color: var(--muted); font-size: 13px; }
 .result dd { margin: 0; font-size: 18px; font-weight: 600; }
 a { color: var(--accent); }
+
+.dropdown { position: relative; }
+.dropdown summary { cursor: pointer; background: #262930; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 220px; }
+.dropdown > div { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; min-width: 100%; max-height: 300px; overflow: auto;
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; box-shadow: 0 8px 24px #0008; }
+.dropdown label { margin: 8px 0; white-space: nowrap; }
+#lib-count { margin: 0 0 4px; }
+[hidden] { display: none !important; }
+#range { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 12px 0; }
+#range legend { padding: 0 6px; color: var(--muted); font-size: 14px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 10px; }
+.seg label { gap: 0; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg span { padding: 8px 14px; background: #262930; }
+.seg input:checked + span { background: var(--accent); color: #17130a; font-weight: 600; }
+.seg input:focus-visible + span { outline: 2px solid var(--text); outline-offset: -2px; }
+#range-status { margin: 0 0 8px; }
+#range-result { font-size: 26px; font-weight: 600; margin: 0 0 10px; }
+
+h2 { font-size: 14px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 0 0 10px; }
+#studio { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 800px) { #studio { grid-template-columns: 1fr; } #studio aside { order: 2; } }
+#tab-rebuild, #files, #tab-record > .card:first-child { max-width: 760px; margin-left: auto; margin-right: auto; }
+.sess { display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; background: none; color: var(--text);
+  border: 1px solid transparent; font-weight: 400; padding: 7px 8px; }
+.sess .t { flex: 1; }
+.sess .n { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.sess .avg { min-width: 26px; text-align: right; font-weight: 600; color: var(--ok); font-variant-numeric: tabular-nums; }
+.sess .avg.low { color: var(--accent); }
+.sess.full .n { color: var(--ok); }
+.sess.sel { background: #262930; border-color: var(--line); }
+.sess:hover { background: #22252b; }
+.centre { justify-content: center; }
+button.big { font-size: 18px; padding: 12px 34px; }
+#ask { font-weight: 400; color: var(--muted); font-size: 22px; }
+#ask em { font-style: normal; font-weight: 700; color: var(--text); font-size: 34px; }
+#heard { min-height: 24px; color: var(--muted); }
+#heard.ok { color: var(--ok); } #heard.off { color: var(--accent); }
+#chips-title { margin-top: 22px; }
+.chip { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.2; padding: 5px 8px; }
+.chip b { font-weight: 500; }
+.chip small { font-size: 12px; font-variant-numeric: tabular-nums; }
+#take { min-height: 42px; border-top: 1px solid var(--line); padding-top: 10px; }
+#take-info { flex: 1; min-width: 200px; }
+.more { margin-top: 12px; }
+.more summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+.more label { margin: 10px 0; }
+#mic { max-width: 100%; }
+#rb-listen { margin: 10px 0 14px; }
+#rb-listen audio { width: 100%; margin-bottom: 8px; }

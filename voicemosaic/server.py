@@ -24,7 +24,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from voicemosaic import engine, library
-from voicemosaic.audio import extra_missing, load_audio
+from voicemosaic.audio import extra_missing, heard_extra_missing, load_audio
 from voicemosaic.library import Library
 
 STATIC = Path(__file__).parent / "static"
@@ -168,6 +168,7 @@ def _rebuild(job: dict, libs: list[Library], src: Path, name: str, start: float,
             job["message"] = f"rebuilding with {len(takes)} sounds, {round(100 * done)} % done"
         y, info = engine.rebuild(t, [load_audio(lb.audio_path(i), engine.SR) for lb, i in takes], s, progress)
         extra, missing = extra_missing(t, y, engine.SR)
+        heard = heard_extra_missing(t, y, engine.SR)
         rid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
         out = results_dir() / rid
         out.mkdir(parents=True)
@@ -179,7 +180,8 @@ def _rebuild(job: dict, libs: list[Library], src: Path, name: str, start: float,
                 "settings": {"start": start, "seg": s.seg, "layers": s.layers, "follow": s.follow, "size": s.size},
                 "takes": len(takes), "sounds_used": info["sounds_used"], "at_once": round(info["layers"], 1),
                 "max_at_once": int((info["activity"] > 0).sum(axis=0).max()), "mean_length_s": round(info["run_s"], 2),
-                "extra": round(extra, 3), "missing": round(missing, 3)}
+                "extra": round(extra, 3), "missing": round(missing, 3),
+                "heard_extra": round(heard[0], 3), "heard_missing": round(heard[1], 3)}
         (out / "result.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False))
         job.update(state="done", result=meta)
     except Exception as e:
@@ -191,7 +193,7 @@ def _rebuild(job: dict, libs: list[Library], src: Path, name: str, start: float,
 
 @app.post("/api/rebuild")
 def rebuild(libs: str = Form(...), sound: UploadFile = File(...), start: float = Form(0.0), length: float = Form(0.0),
-            seg: float = Form(0.5), layers: int = Form(20), follow: float = Form(0.03), size: str = Form("music")):
+            seg: float = Form(0.2), layers: int = Form(20), follow: float = Form(0.03), size: str = Form("music")):
     """libs: library ids separated by commas (their sounds are pooled). length 0 = to the end of the sound."""
     chosen = [_lib(x) for x in libs.split(",") if x]
     if not chosen:
@@ -215,7 +217,15 @@ def job(jid: str):
 
 @app.get("/api/results")
 def results():
-    out = [json.loads(p.read_text()) for p in sorted(results_dir().glob("*/result.json"), reverse=True)]
+    out = []
+    for p in sorted(results_dir().glob("*/result.json"), reverse=True):
+        r = json.loads(p.read_text())
+        if "heard_extra" not in r:          # a result made before this measure existed: measured once, then kept
+            e, m = heard_extra_missing(load_audio(p.parent / "target.wav", engine.SR),
+                                       load_audio(p.parent / "copy.wav", engine.SR), engine.SR)
+            r.update(heard_extra=round(e, 3), heard_missing=round(m, 3))
+            p.write_text(json.dumps(r, indent=1, ensure_ascii=False))
+        out.append(r)
     return out[:30]
 
 
@@ -229,6 +239,15 @@ def result_file(rid: str, name: str):
     return FileResponse(p, filename=f"{rid}-{name}")
 
 
+@app.middleware("http")
+async def fresh_pages(request, call_next):
+    """The page, its script and its styles are checked against the server on every load: no stale copy after an update."""
+    response = await call_next(request)
+    if not request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
 
 
@@ -237,8 +256,14 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Voice Mosaic web app")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8075)
+    ap.add_argument("--no-browser", action="store_true", help="do not open the page in the browser")
     a = ap.parse_args()
-    print(f"Voice Mosaic: http://{a.host}:{a.port}   (data: {library.DATA})", flush=True)
+    url = f"http://{'127.0.0.1' if a.host == '0.0.0.0' else a.host}:{a.port}"
+    print(f"Voice Mosaic: {url}   (data: {library.DATA})   Ctrl+C to stop", flush=True)
+    if not a.no_browser:
+        import threading
+        import webbrowser
+        threading.Timer(1.0, webbrowser.open, [url]).start()      # once the server answers
     uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
 
 
