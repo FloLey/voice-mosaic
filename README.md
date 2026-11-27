@@ -60,7 +60,7 @@ With 200 sounds, 20 seconds of music take about 10 seconds to compute, a 4-minut
 | Start, length | The part to rebuild. Empty length = to the end. |
 | Shortest sound | Every recording played lasts at least this long (unless it dies away first). Short (0.1 s): closer to the original, the voice is less recognisable. Long (0.5 s): you really hear singing, less precise. |
 | Sounds at once | About how many recordings overlap. 1 = one voice at a time; 20 to 50 = a choir. It is a target, not a wall: the real number is shown in the result. |
-| Tuned for | "music": analysed in 93 ms slices; "speech": 46 ms, for things that move fast. |
+| Favour | The sound is analysed in slices. "The right notes (music)": 93 ms slices, long enough to tell two neighbouring notes apart, even low ones, but anything faster than that is blurred. "The right timing (speech)": 46 ms slices, which follow consonants and fast syllables, but tell low notes apart less well. |
 | The volume follows the original | The volume of each recording may move while it plays. Off: one volume per recording. |
 
 The result lets you listen to the original and to the rebuilt sound, with a few figures: how many sounds were
