@@ -23,10 +23,12 @@ A **library** is a set of sounds. There are two kinds.
 1. **New library**: give a name and click **Find my range**: sing your lowest note, then your highest (you can
    correct them by hand). The app deduces the rest and draws up the list of sounds to record (about 200 for two
    octaves):
-   - "aaa" and "ouuu" sung on every note of your range;
+   - two vowels ("aah" and "ooo") sung on every note of your range;
    - nine other vowels on one octave around where your voice speaks (taken as a third of the way up your range);
-   - six held consonants (m, n, l, v, z, j) on five notes;
-   - four breaths (s, ch, f, h) and six plosives (p, t, k, b, d, g), without a note.
+   - six held consonants (m, n, l, v, z…) on five notes;
+   - a few breaths (s, sh, f…) and six plosives (p, t, k, b, d, g), without a note.
+
+   **Sounds of** chooses the language the sounds come from: English or French.
 2. Pick a **series**, put headphones on, click **Record**. The app waits until you hold the right note (within a
    quarter tone), keeps the take when you stop and moves on to the next sound. Hold each sound for about three
    seconds.
@@ -40,8 +42,8 @@ A **library** is a set of sounds. There are two kinds.
 Tips: a quiet room, always the same distance to the microphone, not too loud (the app warns when the sound clips).
 The browser's automatic processing (noise reduction, automatic volume) is switched off.
 
-The sounds asked for are those of French. For another language, change the lists at the top of
-`voicemosaic/library.py`.
+To add a language, add an entry to `SOUNDS` at the top of `voicemosaic/library.py`: it appears in the page by
+itself.
 
 ### A library of audio files
 

@@ -16,8 +16,10 @@ def wav(y, sr=SR) -> bytes:
 
 
 def test_plan():
-    p = plan(45, 64)                                     # speaking pitch deduced: 45 + 6
-    assert len(p) == 2 * 20 + 9 * 13 + 6 * 5 + 10
+    p = plan(45, 64, lang="fr")                          # speaking pitch deduced: 45 + 6
+    assert len(p) == 2 * 20 + 9 * 13 + 6 * 5 + 10 and p[0]["say"] == "aaa"
+    en = plan(45, 64, lang="en")
+    assert len(en) == len(p) + 1 and en[0]["say"] == "aah (father)" and en[-1]["group"] == "Plosives: p, t, k, b, d, g"
     assert [s["id"] for s in p] == list(range(len(p))) and p[0]["note"] == "A2" and p[-1]["midi"] is None
 
 
@@ -26,6 +28,8 @@ def test_record_then_rebuild(data):
     assert c.get("/api/libraries").json() == []
     lib = c.post("/api/libraries", data={"name": "Ma voix", "low": 52, "high": 60}).json()
     assert lib["id"] == "ma-voix" and lib["recorded"] == 0
+    assert [(x["id"], x["sounds"]) for x in c.get("/api/languages?low=52&high=60").json()] == [("en", 176), ("fr", 175)]
+    assert c.post("/api/libraries", data={"name": "x", "low": 52, "high": 60, "lang": "xx"}).status_code == 400
     assert c.post("/api/libraries", data={"name": "Ma voix", "low": 52, "high": 60}).status_code == 409
 
     for i in range(4):                                   # “aaa” on E3 .. G3, sung in tune, at the browser's 48 kHz

@@ -26,13 +26,30 @@ SR = 44100
 MAX_SOUND_S = 20.0          # a file of a "sounds" library is one sound (a note, a noise), not a whole piece
 DATA = Path(os.environ.get("VOICE_MOSAIC_DATA") or Path(__file__).resolve().parent.parent / "data")
 
-# (key, what the singer is asked to say); French sounds, change them freely for another language
-SUNG = [("a", "aaa"), ("ou", "ouuu")]                         # on every note of the singing range
-SPOKEN = [("é", "éééé"), ("è", "èèèè"), ("i", "iiii"), ("o", "oooo"), ("u", "uuuu"), ("eu", "euuu"),
-          ("an", "aaan"), ("on", "ooon"), ("in", "iiin")]     # on an octave around the speaking pitch
-VOICED = [("m", "mmmm"), ("n", "nnnn"), ("l", "llll"), ("v", "vvvv"), ("z", "zzzz"), ("j", "jjjj")]   # on 5 notes
-BREATHS = [("s", "ssss"), ("ch", "chhh"), ("f", "ffff"), ("h", "hhhh (breath)")]                     # no note
-PLOSIVES = [("p", "p !"), ("t", "t !"), ("k", "k !"), ("b", "b !"), ("d", "d !"), ("g", "g !")]       # no note
+# The sounds asked for, per language: (key, what the singer is asked to say).
+#   sung: on every note of the singing range        spoken: on an octave around the speaking pitch
+#   voiced: held consonants, on 5 notes             breaths and plosives: no note
+# To add a language, add an entry here: it shows up in the page by itself.
+SOUNDS = {
+    "en": {
+        "name": "English",
+        "sung": [("ah", "aah (father)"), ("oo", "ooo (food)")],
+        "spoken": [("ee", "eee (see)"), ("ih", "ihh (sit)"), ("eh", "ehh (bed)"), ("a", "aaa (cat)"), ("uh", "uhh (cup)"),
+                   ("aw", "aww (law)"), ("oh", "ohh (go)"), ("u", "uuh (book)"), ("er", "errr (bird)")],
+        "voiced": [("m", "mmmm"), ("n", "nnnn"), ("ng", "nggg (sing)"), ("l", "llll"), ("v", "vvvv"), ("z", "zzzz")],
+        "breaths": [("s", "ssss"), ("sh", "shhh"), ("f", "ffff"), ("th", "thhh (think)"), ("h", "hhhh (breath)")],
+        "plosives": [("p", "p!"), ("t", "t!"), ("k", "k!"), ("b", "b!"), ("d", "d!"), ("g", "g!")],
+    },
+    "fr": {
+        "name": "Français",
+        "sung": [("a", "aaa"), ("ou", "ouuu")],
+        "spoken": [("é", "éééé"), ("è", "èèèè"), ("i", "iiii"), ("o", "oooo"), ("u", "uuuu"), ("eu", "euuu"),
+                   ("an", "aaan"), ("on", "ooon"), ("in", "iiin")],
+        "voiced": [("m", "mmmm"), ("n", "nnnn"), ("l", "llll"), ("v", "vvvv"), ("z", "zzzz"), ("j", "jjjj")],
+        "breaths": [("s", "ssss"), ("ch", "chhh"), ("f", "ffff"), ("h", "hhhh (souffle)")],
+        "plosives": [("p", "p !"), ("t", "t !"), ("k", "k !"), ("b", "b !"), ("d", "d !"), ("g", "g !")],
+    },
+}
 
 
 def speaking_pitch(low: int, high: int) -> int:
@@ -41,30 +58,30 @@ def speaking_pitch(low: int, high: int) -> int:
     return low + max(6, round((high - low) / 3))
 
 
-def plan(low: int, high: int, speak: int | None = None) -> list[dict]:
+def plan(low: int, high: int, speak: int | None = None, lang: str = "en") -> list[dict]:
     """Every sound to record, in recording order. low/high: singing range (MIDI notes); speak: speaking pitch,
-    deduced from the range when not given."""
+    deduced from the range when not given; lang: which sounds (a key of SOUNDS)."""
     low, high = min(low, high), max(low, high)
     speak = speaking_pitch(low, high) if speak is None else speak
+    snd = SOUNDS[lang]
     out: list[dict] = []
 
     def add(key: str, say: str, group: str, midi: int | None):
         out.append({"id": len(out), "sound": key, "say": say, "group": group, "midi": midi,
                     "note": midi_to_name(midi) if midi is not None else "", "recorded": False})
 
-    for key, say in SUNG:
+    for key, say in snd["sung"]:
         for m in range(low, high + 1):
             add(key, say, f"“{say}” sung", m)
-    for key, say in SPOKEN:
+    for key, say in snd["spoken"]:
         for m in range(speak - 6, speak + 7):
             add(key, say, f"“{say}”", m)
-    for key, say in VOICED:
+    for key, say in snd["voiced"]:
         for m in sorted({speak - 6 + 3 * k for k in range(5)}):
             add(key, say, f"“{say}”", m)
-    for key, say in BREATHS:
-        add(key, say, "Breaths: s, ch, f, h", None)
-    for key, say in PLOSIVES:
-        add(key, say, "Plosives: p, t, k, b, d, g", None)
+    for kind, title in (("breaths", "Breaths"), ("plosives", "Plosives")):
+        for key, say in snd[kind]:
+            add(key, say, f"{title}: {', '.join(k for k, _ in snd[kind])}", None)
     return out
 
 
@@ -87,7 +104,7 @@ class Library:
         return self.data["sounds"]
 
     @classmethod
-    def create(cls, name: str, low: int | None = None, high: int | None = None, speak: int | None = None) -> "Library":
+    def create(cls, name: str, low: int | None = None, high: int | None = None, lang: str = "en") -> "Library":
         """With the lowest and highest notes: a voice library and its plan. Without: an empty library of files."""
         root = DATA / slug(name)
         if not slug(name) or slug(name).startswith("_"):
@@ -96,7 +113,8 @@ class Library:
             raise FileExistsError(f"this library already exists: {slug(name)}")
         (root / "audio").mkdir(parents=True)
         (root / "library.json").write_text(json.dumps({"name": name, "kind": "sounds" if low is None else "voice",
-                                                       "sounds": [] if low is None else plan(low, high, speak)},
+                                                       **({} if low is None else {"language": lang}),
+                                                       "sounds": [] if low is None else plan(low, high, lang=lang)},
                                                       indent=1, ensure_ascii=False))
         return cls(root)
 

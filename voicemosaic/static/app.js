@@ -145,18 +145,25 @@ for (const id of ["new-low", "new-high"]) {
   $(id).onchange = newCount;
 }
 $("new-low").value = 45; $("new-high").value = 64;
-function newCount() {                                    // the same count as library.plan on the server
-  const voice = $("new-kind").value === "voice", n = Math.abs($("new-high").value - $("new-low").value) + 1;
+async function newCount() {                              // the languages, and how many sounds this range asks for
+  const voice = $("new-kind").value === "voice";
   $("new-notes").hidden = !voice;
-  $("new-count").textContent = voice ? `${2 * n + 9 * 13 + 6 * 5 + 10} sounds to record` : "";
+  if (!voice) { $("new-count").textContent = ""; return; }
+  const [low, high] = [$("new-low").value, $("new-high").value].map(Number).sort((a, b) => a - b);
+  const langs = await api(`/api/languages?low=${low}&high=${high}`);
+  const mine = $("new-lang").value || localStorage.getItem("lang") || (navigator.language || "en").slice(0, 2);
+  $("new-lang").innerHTML = langs.map((l) => `<option value="${l.id}">${esc(l.name)}</option>`).join("");
+  $("new-lang").value = langs.some((l) => l.id === mine) ? mine : "en";
+  $("new-count").textContent = `${langs.find((l) => l.id === $("new-lang").value).sounds} sounds to record`;
 }
 $("new-kind").onchange = newCount;
+$("new-lang").onchange = () => { localStorage.setItem("lang", $("new-lang").value); newCount(); };
 newCount();
 $("new-open").onclick = () => { $("new").hidden = !$("new").hidden; };
 $("new").onsubmit = async (e) => {
   e.preventDefault();
   try {
-    const l = await api("/api/libraries", { method: "POST", body: form({ name: $("new-name").value, kind: $("new-kind").value,
+    const l = await api("/api/libraries", { method: "POST", body: form({ name: $("new-name").value, kind: $("new-kind").value, lang: $("new-lang").value,
       low: Math.min($("new-low").value, $("new-high").value), high: Math.max($("new-low").value, $("new-high").value) }) });
     $("new").hidden = true;
     await loadLibs(l.id);

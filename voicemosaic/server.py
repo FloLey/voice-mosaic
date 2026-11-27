@@ -62,16 +62,24 @@ def libraries():
 
 
 @app.post("/api/libraries")
-def new_library(name: str = Form(...), kind: str = Form("voice"), low: int = Form(45), high: int = Form(64)):
-    """kind "voice": planned from the lowest and highest notes sung; kind "sounds": empty, filled with files."""
-    if kind == "voice" and not (24 <= low < high <= 96 and 5 <= high - low <= 48):
+def new_library(name: str = Form(...), kind: str = Form("voice"), low: int = Form(45), high: int = Form(64),
+                lang: str = Form("en")):
+    """kind "voice": planned from the lowest and highest notes sung, with the sounds of `lang`; kind "sounds":
+    empty, filled with files."""
+    if kind == "voice" and not (24 <= low < high <= 96 and 5 <= high - low <= 48 and lang in library.SOUNDS):
         raise HTTPException(400, "notes out of range")
     try:
-        return _summary(Library.create(name.strip(), low, high) if kind == "voice" else Library.create(name.strip()))
+        return _summary(Library.create(name.strip(), low, high, lang) if kind == "voice" else Library.create(name.strip()))
     except FileExistsError as e:
         raise HTTPException(409, str(e))
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+@app.get("/api/languages")
+def languages(low: int = 45, high: int = 64):
+    """The languages a voice library can be planned in, and how many sounds each would ask for this range."""
+    return [{"id": k, "name": v["name"], "sounds": len(library.plan(low, high, lang=k))} for k, v in library.SOUNDS.items()]
 
 
 @app.get("/api/libraries/{lib}")
