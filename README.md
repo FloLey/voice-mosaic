@@ -1,0 +1,119 @@
+# Voice Mosaic
+
+Record your voice sound by sound, then rebuild any sound (a song, a sentence) by playing those recordings on top of
+each other. No recording is ever modified: never transposed, never stretched. Everything you hear in the result is
+your voice.
+
+## Install and run
+
+You need [uv](https://docs.astral.sh/uv/) and [FFmpeg](https://ffmpeg.org/) (to read mp3, m4a… and for the video).
+
+```bash
+uv sync
+uv run voice-mosaic          # then open http://127.0.0.1:8075
+uv run pytest                # the tests
+```
+
+## 1. Record (the "Record" tab)
+
+A **library** is a set of sounds. There are two kinds.
+
+### A voice library, recorded sound by sound
+
+1. **New library**: give a name, your lowest note, your highest note and the pitch of your speaking voice.
+   "Measure" listens to the microphone and keeps the note you hold. The app draws up the list of sounds to record
+   (about 200):
+   - "aaa" and "ouuu" sung on every note of your range;
+   - nine other vowels on one octave around your speaking voice;
+   - six held consonants (m, n, l, v, z, j) on five notes;
+   - four breaths (s, ch, f, h) and six plosives (p, t, k, b, d, g), without a note.
+2. Pick a **series**, put headphones on, click **Record**. The app waits until you hold the right note (within a
+   quarter tone), keeps the take when you stop and moves on to the next sound. Hold each sound for about three
+   seconds.
+3. The **graph** shows the pitch you sing, live, over the last six seconds: stay in the green band. The background
+   turns red while a take is being recorded.
+4. A green chip = recorded; orange = recorded but closer to another note. You can replay, redo or delete each
+   take. "By hand" records without waiting for the note.
+5. **Film my face too** (off by default) also keeps a small silent video of each take, for whoever wants to make a
+   film out of it later.
+
+Tips: a quiet room, always the same distance to the microphone, not too loud (the app warns when the sound clips).
+The browser's automatic processing (noise reduction, automatic volume) is switched off.
+
+The sounds asked for are those of French. For another language, change the lists at the top of
+`voicemosaic/library.py`.
+
+### A library of audio files
+
+Choose "audio files" when creating the library, then add files: one sound per file (a note of an instrument, a
+noise, a word). Each file is kept whole, up to its first 20 seconds.
+
+## 2. Rebuild (the "Rebuild" tab)
+
+Tick the libraries to use (their sounds are pooled), drop an audio file, choose the settings, click **Rebuild**.
+With 200 sounds, 20 seconds of music take about 10 seconds to compute, a 4-minute song about a minute and around
+3 GB of memory.
+
+| Setting | Effect |
+|---|---|
+| Start, length | The part to rebuild. Empty length = to the end. |
+| Shortest sound | Every recording played lasts at least this long (unless it dies away first). Short (0.1 s): closer to the original, the voice is less recognisable. Long (0.5 s): you really hear singing, less precise. |
+| Sounds at once | About how many recordings overlap. 1 = one voice at a time; 20 to 50 = a choir. It is a target, not a wall: the real number is shown in the result. |
+| Tuned for | "music": analysed in 93 ms slices; "speech": 46 ms, for things that move fast. |
+| The volume follows the original | The volume of each recording may move while it plays. Off: one volume per recording. |
+
+The result lets you listen to the original and to the rebuilt sound, with a few figures: how many sounds were
+used, how many play at once, the mean length of a sound, and two measures between 0 and 100 % (lower is better):
+**extra** (what is heard in the copy and is not in the original) and **missing** (what is in the original and the
+copy lacks). They compare spectrograms; they do not replace listening.
+
+A long sound is rebuilt in blocks of 20 seconds that overlap by one second and are crossfaded, so a recording
+never plays across the join between two blocks.
+
+## Where the files are
+
+Everything is in `data/` (never sent to git: your voice is personal data). For another folder:
+`VOICE_MOSAIC_DATA=/path uv run voice-mosaic`.
+
+```
+data/<library>/library.json       the list of sounds and what is recorded
+data/<library>/audio/007.wav      one take per sound (24 bit, 44.1 kHz, mono)
+data/<library>/video/007.mp4      its video, when asked for
+data/_results/<date>/target.wav   the original part
+data/_results/<date>/copy.wav     the rebuilt sound
+data/_results/<date>/activity.npz how loud each recording plays at each instant (for an animation)
+```
+
+`activity.npz` holds `activity` (recordings × instants), `hop_s` (length of an instant in seconds) and `sounds`
+(`<library>/<number>` of each recording, as in `library.json`).
+
+## From a phone
+
+Browsers give the microphone only to pages at `http://localhost` or over HTTPS. The server listens on the computer
+only; to record from a phone, put an HTTPS address in front of it, for example with
+[Tailscale](https://tailscale.com/kb/1312/serve): `tailscale serve --bg --https=8443 http://localhost:8075`.
+There is no password: do not expose it to the Internet.
+
+## The code
+
+| File | Role |
+|---|---|
+| `voicemosaic/engine.py` | The reconstruction (`rebuild`). The principle is explained at the top of the file. |
+| `voicemosaic/audio.py` | Reading sounds, spectrograms, pitch measurement (YIN), the "extra / missing" measures. |
+| `voicemosaic/library.py` | The libraries: the list of sounds to record and the takes on disk. |
+| `voicemosaic/server.py` | The web server (FastAPI). |
+| `voicemosaic/static/` | The page: `index.html`, `app.js`, `style.css`, no dependency. |
+
+From Python, without the page:
+
+```python
+from voicemosaic.audio import load_audio
+from voicemosaic.engine import SR, Settings, rebuild
+
+target = load_audio("song.mp3", SR)
+sounds = [load_audio(p, SR) for p in ["a.wav", "b.wav"]]
+copy, info = rebuild(target, sounds, Settings(seg=0.5, layers=20))
+```
+
+The starting idea comes from Driedger, Prätzlich and Müller, "Let It Bee: Towards NMF-inspired Audio Mosaicing"
+(ISMIR 2015).

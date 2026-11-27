@@ -1,0 +1,29 @@
+[project]
+name = "voice-mosaic"
+version = "0.1.0"
+description = "Record your voice sound by sound, then rebuild any sound by playing those recordings on top of each other."
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.13",
+    "soundfile>=0.12",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "python-multipart>=0.0.9",
+]
+
+[project.scripts]
+voice-mosaic = "voicemosaic.server:main"
+
+[dependency-groups]
+dev = ["httpx2>=2.16", "pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["voicemosaic"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

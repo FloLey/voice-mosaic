@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice Mosaic</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Voice Mosaic</h1>
+  <nav>
+    <button class="tab on" data-tab="record">Record</button>
+    <button class="tab" data-tab="rebuild">Rebuild</button>
+  </nav>
+</header>
+
+<main id="tab-record">
+  <section class="card">
+    <div class="row">
+      <label>Library <select id="lib"></select></label>
+      <button id="new-open" class="quiet">New library</button>
+      <span id="progress" class="muted"></span>
+    </div>
+    <form id="new" hidden>
+      <label>Name <input id="new-name" required maxlength="40" placeholder="My voice"></label>
+      <label>Made of <select id="new-kind">
+        <option value="voice">my voice, recorded sound by sound</option>
+        <option value="sounds">audio files (instrument notes, noises…)</option></select></label>
+      <div id="new-notes">
+      <p class="muted">The list of sounds to record is drawn from your range: two vowels sung on every note you can sing,
+        the other vowels and a few consonants around your speaking voice, then breaths and plosives. “Measure” listens
+        to the microphone and keeps the note you hold.</p>
+      <label>Lowest note you can sing <select id="new-low"></select> <button type="button" data-measure="new-low" class="quiet">Measure</button></label>
+      <label>Highest note <select id="new-high"></select> <button type="button" data-measure="new-high" class="quiet">Measure</button></label>
+      <label>Your voice when you speak <select id="new-speak"></select> <button type="button" data-measure="new-speak" class="quiet">Measure</button></label>
+      </div>
+      <div class="row"><button type="submit">Create</button> <span id="new-count" class="muted"></span></div>
+    </form>
+  </section>
+
+  <section class="card" id="files" hidden>
+    <label>Add audio files <input type="file" id="files-input" multiple accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg"></label>
+    <p class="muted">One sound per file (a note, a noise, a word): each file is kept whole, up to its first 20 seconds,
+      and is never modified. Short, clean sounds work best.</p>
+    <div id="files-status"></div>
+    <div id="files-list"></div>
+  </section>
+
+  <section class="card" id="studio" hidden>
+    <div class="row">
+      <label>Series <select id="group"></select></label>
+      <label>Microphone <select id="mic"></select></label>
+      <label class="check"><input type="checkbox" id="video-on"> Film my face too</label>
+    </div>
+    <div id="chips"></div>
+
+    <div id="target">
+      <video id="preview" muted playsinline hidden></video>
+      <div id="ask"></div>
+      <canvas id="graph" width="640" height="200"></canvas>
+      <div id="heard" class="muted"></div>
+      <div class="bar"><div id="held"></div></div>
+      <div id="status"></div>
+    </div>
+
+    <div class="row">
+      <button id="arm">Record</button>
+      <button id="manual" class="quiet">By hand</button>
+      <button id="tone" class="quiet">Hear the note</button>
+      <button id="replay" class="quiet">Replay the take</button>
+      <button id="delete" class="quiet danger">Delete the take</button>
+    </div>
+    <p class="muted">“Record” waits until you hold the right note, keeps the take when you stop, then moves on to the next
+      sound. Hold each sound for about three seconds. The graph shows your pitch as you sing: stay in the green band.
+      Wear headphones so the example note is not recorded.</p>
+  </section>
+</main>
+
+<main id="tab-rebuild" hidden>
+  <section class="card">
+    <form id="rb">
+      <div class="row"><span>Rebuild with</span> <span id="rb-libs" class="row"></span></div>
+      <label>Sound to rebuild <input type="file" id="rb-file" accept="audio/*,video/*,.wav,.mp3,.m4a,.flac,.ogg" required></label>
+      <div class="grid">
+        <label>Start (s) <input type="number" id="rb-start" value="0" min="0" step="0.1"></label>
+        <label>Length (s) <input type="number" id="rb-length" min="1" step="1" placeholder="to the end"></label>
+        <label>Shortest sound (s) <input type="number" id="rb-seg" value="0.5" min="0.06" max="3" step="0.01"></label>
+        <label>Sounds at once, about <input type="number" id="rb-layers" value="20" min="1" max="60" step="1"></label>
+        <label>Tuned for <select id="rb-size"><option value="music">music</option><option value="speech">speech</option></select></label>
+        <label class="check"><input type="checkbox" id="rb-follow" checked> The volume of each sound follows the original</label>
+      </div>
+      <div class="row"><button type="submit" id="rb-go">Rebuild</button> <span id="rb-status" class="muted"></span></div>
+    </form>
+  </section>
+  <div id="results"></div>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
