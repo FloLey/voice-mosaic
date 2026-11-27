@@ -28,17 +28,22 @@ DATA = Path(os.environ.get("VOICE_MOSAIC_DATA") or Path(__file__).resolve().pare
 
 # The sounds asked for, per language: (key, what the singer is asked to say).
 #   sung: on every note of the singing range        spoken: on an octave around the speaking pitch
-#   voiced: held consonants, on 5 notes             breaths and plosives: no note
+#   voiced: held consonants, on 5 notes             glides (optional): vowels that move, said slowly, on 5 notes
+#   breaths and plosives: no note
 # To add a language, add an entry here: it shows up in the page by itself.
 SOUNDS = {
     "en": {
         "name": "English",
         "sung": [("ah", "aah (father)"), ("oo", "ooo (food)")],
         "spoken": [("ee", "eee (see)"), ("ih", "ihh (sit)"), ("eh", "ehh (bed)"), ("a", "aaa (cat)"), ("uh", "uhh (cup)"),
-                   ("aw", "aww (law)"), ("oh", "ohh (go)"), ("u", "uuh (book)"), ("er", "errr (bird)")],
-        "voiced": [("m", "mmmm"), ("n", "nnnn"), ("ng", "nggg (sing)"), ("l", "llll"), ("v", "vvvv"), ("z", "zzzz")],
+                   ("o", "ooh (hot)"), ("aw", "aww (law)"), ("oh", "ohh (go)"), ("u", "uuh (book)"), ("er", "errr (bird)")],
+        "voiced": [("m", "mmmm"), ("n", "nnnn"), ("ng", "nggg (sing)"), ("l", "llll"), ("r", "rrrr (red)"), ("v", "vvvv"),
+                   ("z", "zzzz"), ("zh", "zhhh (vision)"), ("dh", "thhh (this)")],
+        "glides": [("ay", "ay, slowly (day)"), ("eye", "eye, slowly (my)"), ("oy", "oy, slowly (boy)"),
+                   ("ow", "ow, slowly (now)")],
         "breaths": [("s", "ssss"), ("sh", "shhh"), ("f", "ffff"), ("th", "thhh (think)"), ("h", "hhhh (breath)")],
-        "plosives": [("p", "p!"), ("t", "t!"), ("k", "k!"), ("b", "b!"), ("d", "d!"), ("g", "g!")],
+        "plosives": [("p", "p!"), ("t", "t!"), ("k", "k!"), ("b", "b!"), ("d", "d!"), ("g", "g!"), ("ch", "ch! (chin)"),
+                     ("j", "j! (jump)")],
     },
     "fr": {
         "name": "Français",
@@ -76,7 +81,7 @@ def plan(low: int, high: int, speak: int | None = None, lang: str = "en") -> lis
     for key, say in snd["spoken"]:
         for m in range(speak - 6, speak + 7):
             add(key, say, f"“{say}”", m)
-    for key, say in snd["voiced"]:
+    for key, say in snd["voiced"] + snd.get("glides", []):
         for m in sorted({speak - 6 + 3 * k for k in range(5)}):
             add(key, say, f"“{say}”", m)
     for kind, title in (("breaths", "Breaths"), ("plosives", "Plosives")):

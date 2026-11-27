@@ -22,11 +22,11 @@ A **library** is a set of sounds. There are two kinds.
 
 1. **New library**: give a name and click **Find my range**: sing your lowest note, then your highest (you can
    correct them by hand). The app deduces the rest and draws up the list of sounds to record (about 200 for two
-   octaves):
+   octaves in French, 260 in English):
    - two vowels ("aah" and "ooo") sung on every note of your range;
-   - nine other vowels on one octave around where your voice speaks (taken as a third of the way up your range);
-   - six held consonants (m, n, l, v, z…) on five notes;
-   - a few breaths (s, sh, f…) and six plosives (p, t, k, b, d, g), without a note.
+   - the other vowels on one octave around where your voice speaks (taken as a third of the way up your range);
+   - the held consonants (m, n, l, v, z…) on five notes, and in English the vowels that move (day, my, boy, now);
+   - the breaths (s, sh, f…) and the plosives (p, t, k, b, d, g…), without a note.
 
    **Sounds of** chooses the language the sounds come from: English or French.
 2. Pick a **series**, put headphones on, click **Record**. The app waits until you hold the right note (within a
