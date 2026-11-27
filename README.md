@@ -118,3 +118,8 @@ copy, info = rebuild(target, sounds, Settings(seg=0.5, layers=20))
 
 The starting idea comes from Driedger, Prätzlich and Müller, "Let It Bee: Towards NMF-inspired Audio Mosaicing"
 (ISMIR 2015).
+
+## Licence
+
+[MIT](LICENSE): use it, change it and share it freely, as long as you keep the copyright notice (© Florent Lejoly).
+If you publish something made with it, a mention of Voice Mosaic is appreciated.

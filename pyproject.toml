@@ -3,6 +3,9 @@ name = "voice-mosaic"
 version = "0.1.0"
 description = "Record your voice sound by sound, then rebuild any sound by playing those recordings on top of each other."
 requires-python = ">=3.12,<3.14"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Florent Lejoly" }]
 dependencies = [
     "numpy>=2.0",
     "scipy>=1.13",
