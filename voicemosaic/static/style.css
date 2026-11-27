@@ -32,6 +32,7 @@ button.live { background: var(--bad); border-color: var(--bad); color: #fff; }
 .bar { height: 8px; background: #262930; border-radius: 4px; overflow: hidden; margin: 10px auto; max-width: 640px; }
 #held { height: 100%; width: 0; background: var(--ok); }
 #status { min-height: 24px; }
+#files.over { outline: 2px dashed var(--accent); }
 #files-list .row { border-top: 1px solid var(--line); padding-top: 8px; }
 #files-list .name { flex: 1; min-width: 120px; }
 input::placeholder { color: var(--muted); }

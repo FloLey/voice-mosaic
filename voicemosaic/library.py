@@ -35,9 +35,17 @@ BREATHS = [("s", "ssss"), ("ch", "chhh"), ("f", "ffff"), ("h", "hhhh (breath)")]
 PLOSIVES = [("p", "p !"), ("t", "t !"), ("k", "k !"), ("b", "b !"), ("d", "d !"), ("g", "g !")]       # no note
 
 
-def plan(low: int, high: int, speak: int) -> list[dict]:
-    """Every sound to record, in recording order. low/high: singing range, speak: speaking pitch (MIDI notes)."""
+def speaking_pitch(low: int, high: int) -> int:
+    """Where a voice usually speaks: a third of the way up its singing range, at least half an octave above the
+    lowest note (so the spoken octave around it stays singable)."""
+    return low + max(6, round((high - low) / 3))
+
+
+def plan(low: int, high: int, speak: int | None = None) -> list[dict]:
+    """Every sound to record, in recording order. low/high: singing range (MIDI notes); speak: speaking pitch,
+    deduced from the range when not given."""
     low, high = min(low, high), max(low, high)
+    speak = speaking_pitch(low, high) if speak is None else speak
     out: list[dict] = []
 
     def add(key: str, say: str, group: str, midi: int | None):
@@ -80,7 +88,7 @@ class Library:
 
     @classmethod
     def create(cls, name: str, low: int | None = None, high: int | None = None, speak: int | None = None) -> "Library":
-        """With the three notes: a voice library and its plan. Without: an empty library of sounds from files."""
+        """With the lowest and highest notes: a voice library and its plan. Without: an empty library of files."""
         root = DATA / slug(name)
         if not slug(name) or slug(name).startswith("_"):
             raise ValueError("invalid name")

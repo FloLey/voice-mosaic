@@ -20,11 +20,11 @@ A **library** is a set of sounds. There are two kinds.
 
 ### A voice library, recorded sound by sound
 
-1. **New library**: give a name, your lowest note, your highest note and the pitch of your speaking voice.
-   "Measure" listens to the microphone and keeps the note you hold. The app draws up the list of sounds to record
-   (about 200):
+1. **New library**: give a name and click **Find my range**: sing your lowest note, then your highest (you can
+   correct them by hand). The app deduces the rest and draws up the list of sounds to record (about 200 for two
+   octaves):
    - "aaa" and "ouuu" sung on every note of your range;
-   - nine other vowels on one octave around your speaking voice;
+   - nine other vowels on one octave around where your voice speaks (taken as a third of the way up your range);
    - six held consonants (m, n, l, v, z, j) on five notes;
    - four breaths (s, ch, f, h) and six plosives (p, t, k, b, d, g), without a note.
 2. Pick a **series**, put headphones on, click **Record**. The app waits until you hold the right note (within a
@@ -45,8 +45,9 @@ The sounds asked for are those of French. For another language, change the lists
 
 ### A library of audio files
 
-Choose "audio files" when creating the library, then add files: one sound per file (a note of an instrument, a
-noise, a word). Each file is kept whole, up to its first 20 seconds.
+Choose "audio files" when creating the library, then add files, as many as you like at once: pick them, pick a
+whole folder, or drop them on the page. One sound per file (a note of an instrument, a noise, a word). Each file is
+kept whole, up to its first 20 seconds.
 
 ## 2. Rebuild (the "Rebuild" tab)
 

@@ -62,13 +62,12 @@ def libraries():
 
 
 @app.post("/api/libraries")
-def new_library(name: str = Form(...), kind: str = Form("voice"), low: int = Form(45), high: int = Form(64),
-                speak: int = Form(50)):
-    """kind "voice": planned from the singer's range; kind "sounds": empty, filled with files."""
-    if kind == "voice" and not (24 <= low < high <= 96 and high - low <= 48 and 30 <= speak <= 90):
+def new_library(name: str = Form(...), kind: str = Form("voice"), low: int = Form(45), high: int = Form(64)):
+    """kind "voice": planned from the lowest and highest notes sung; kind "sounds": empty, filled with files."""
+    if kind == "voice" and not (24 <= low < high <= 96 and 5 <= high - low <= 48):
         raise HTTPException(400, "notes out of range")
     try:
-        return _summary(Library.create(name.strip(), low, high, speak) if kind == "voice" else Library.create(name.strip()))
+        return _summary(Library.create(name.strip(), low, high) if kind == "voice" else Library.create(name.strip()))
     except FileExistsError as e:
         raise HTTPException(409, str(e))
     except ValueError as e:

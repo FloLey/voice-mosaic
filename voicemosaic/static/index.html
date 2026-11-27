@@ -28,21 +28,25 @@
         <option value="voice">my voice, recorded sound by sound</option>
         <option value="sounds">audio files (instrument notes, noises…)</option></select></label>
       <div id="new-notes">
-      <p class="muted">The list of sounds to record is drawn from your range: two vowels sung on every note you can sing,
-        the other vowels and a few consonants around your speaking voice, then breaths and plosives. “Measure” listens
-        to the microphone and keeps the note you hold.</p>
-      <label>Lowest note you can sing <select id="new-low"></select> <button type="button" data-measure="new-low" class="quiet">Measure</button></label>
-      <label>Highest note <select id="new-high"></select> <button type="button" data-measure="new-high" class="quiet">Measure</button></label>
-      <label>Your voice when you speak <select id="new-speak"></select> <button type="button" data-measure="new-speak" class="quiet">Measure</button></label>
+      <p class="muted">Sing your lowest note, then your highest: the list of sounds to record is drawn from them (two
+        vowels sung on every note in between, the other vowels and a few consonants around where your voice speaks,
+        then breaths and plosives).</p>
+      <div class="row"><button type="button" id="range-go">Find my range</button> <span id="range-status"></span></div>
+      <label>Lowest note <select id="new-low"></select></label>
+      <label>Highest note <select id="new-high"></select></label>
       </div>
       <div class="row"><button type="submit">Create</button> <span id="new-count" class="muted"></span></div>
     </form>
   </section>
 
   <section class="card" id="files" hidden>
-    <label>Add audio files <input type="file" id="files-input" multiple accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg"></label>
-    <p class="muted">One sound per file (a note, a noise, a word): each file is kept whole, up to its first 20 seconds,
-      and is never modified. Short, clean sounds work best.</p>
+    <div class="row" id="drop">
+      <label>Add files <input type="file" id="files-input" multiple accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg"></label>
+      <label>or a whole folder <input type="file" id="folder-input" webkitdirectory multiple></label>
+    </div>
+    <p class="muted">As many files as you like at once (you can also drop them here). One sound per file (a note, a noise,
+      a word): each file is kept whole, up to its first 20 seconds, and is never modified. Short, clean sounds work
+      best.</p>
     <div id="files-status"></div>
     <div id="files-list"></div>
   </section>

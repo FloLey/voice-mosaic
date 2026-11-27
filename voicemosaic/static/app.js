@@ -113,25 +113,39 @@ function renderFiles() {
     $("files-list").append(row);
   }
 }
-$("files-input").onchange = async () => {
-  const body = new FormData();
-  for (const f of $("files-input").files) body.append("files", f);
-  $("files-status").textContent = "Adding…";
+// Any number of files: sent 20 at a time, in name order, so a big folder shows its progress and never times out
+const AUDIO = /\.(wav|mp3|m4a|aac|flac|ogg|oga|opus|aif|aiff|wma|webm|mp4)$/i;
+async function addFiles(list) {
+  const files = [...list].filter((f) => AUDIO.test(f.name) || f.type.startsWith("audio/"))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const say = (t) => { $("files-status").textContent = t; };
+  if (!files.length) return say("No audio file there.");
+  let added = 0;
+  const refused = [];
   try {
-    const r = await api(`/api/libraries/${LIB.id}/files`, { method: "POST", body });
-    await loadLibs(LIB.id);
-    $("files-status").textContent = `${r.added} added.` + (r.refused.length ? ` Refused: ${r.refused.join("; ")}.` : "");
-  } catch (e) { $("files-status").textContent = `Failed: ${e.message}`; }
-  $("files-input").value = "";
-};
+    for (let k = 0; k < files.length; k += 20) {
+      say(`Adding… ${k} of ${files.length}`);
+      const body = new FormData();
+      for (const f of files.slice(k, k + 20)) body.append("files", f);
+      const r = await api(`/api/libraries/${LIB.id}/files`, { method: "POST", body });
+      added += r.added; refused.push(...r.refused);
+    }
+    say(`${added} added.` + (refused.length ? ` Refused: ${refused.join("; ")}.` : ""));
+  } catch (e) { say(`Stopped after ${added} files: ${e.message}`); }
+  await loadLibs(LIB.id);
+}
+for (const id of ["files-input", "folder-input"]) $(id).onchange = async () => { await addFiles($(id).files); $(id).value = ""; };
+$("files").ondragover = (e) => { e.preventDefault(); $("files").classList.add("over"); };
+$("files").ondragleave = () => $("files").classList.remove("over");
+$("files").ondrop = (e) => { e.preventDefault(); $("files").classList.remove("over"); addFiles(e.dataTransfer.files); };
 
 // ---------- new library
-for (const id of ["new-low", "new-high", "new-speak"]) {
+for (const id of ["new-low", "new-high"]) {
   for (let m = 28; m <= 88; m++) $(id).add(new Option(midiName(m), m));
   $(id).onchange = newCount;
 }
-$("new-low").value = 45; $("new-high").value = 64; $("new-speak").value = 50;
-function newCount() {
+$("new-low").value = 45; $("new-high").value = 64;
+function newCount() {                                    // the same count as library.plan on the server
   const voice = $("new-kind").value === "voice", n = Math.abs($("new-high").value - $("new-low").value) + 1;
   $("new-notes").hidden = !voice;
   $("new-count").textContent = voice ? `${2 * n + 9 * 13 + 6 * 5 + 10} sounds to record` : "";
@@ -143,19 +157,32 @@ $("new").onsubmit = async (e) => {
   e.preventDefault();
   try {
     const l = await api("/api/libraries", { method: "POST", body: form({ name: $("new-name").value, kind: $("new-kind").value,
-      low: $("new-low").value, high: $("new-high").value, speak: $("new-speak").value }) });
+      low: Math.min($("new-low").value, $("new-high").value), high: Math.max($("new-low").value, $("new-high").value) }) });
     $("new").hidden = true;
     await loadLibs(l.id);
   } catch (err) { $("new-count").textContent = err.message; }
 };
-let MEASURE = null;      // {id of the <select>, midi heard, since when}
-for (const b of document.querySelectorAll("[data-measure]")) {
-  b.onclick = async () => {
-    await ensureMic();
-    MEASURE = { id: b.dataset.measure, midi: null, since: 0, button: b };
-    b.textContent = "Hold the note…";
-  };
-}
+
+// "Find my range": the lowest note held, then the highest; each is kept once it has been held for 0.7 s
+let MEASURE = null;        // {resolve, midi heard, since when}
+const heldNote = () => new Promise((resolve) => { MEASURE = { resolve, midi: null, since: 0 }; });
+$("range-go").onclick = async () => {
+  const say = (t) => { $("range-status").textContent = t; };
+  try { await ensureMic(); } catch (e) { return say(e.message); }
+  $("range-go").disabled = true;
+  say("Sing your lowest note and hold it…");
+  const low = await heldNote();
+  $("new-low").value = low;
+  say(`Lowest: ${midiName(low)}. Take a breath…`);
+  await new Promise((r) => setTimeout(r, 1500));
+  say(`Lowest: ${midiName(low)}. Now sing your highest note and hold it…`);
+  let high = await heldNote();
+  while (high <= low + 4) { say(`That was ${midiName(high)}, too close to your lowest. Sing your highest note…`); high = await heldNote(); }
+  $("new-high").value = high;
+  say(`Your range: ${midiName(low)} to ${midiName(high)}. Correct it below if it looks wrong.`);
+  $("range-go").disabled = false;
+  newCount();
+};
 
 // ------------------------------------------------------------------ microphone: the last 30 s are kept in memory
 const MIC = { ctx: null, sr: 48000, ring: null, n: 0, stream: null, source: null };
@@ -292,9 +319,7 @@ function tick() {
   if (MEASURE) {
     const m = h.f0 ? Math.round(freqMidi(h.f0)) : null;
     if (m === null || m !== MEASURE.midi) { MEASURE.midi = m; MEASURE.since = now; }
-    else if (now - MEASURE.since > 0.5 * sr && $(MEASURE.id).querySelector(`option[value="${m}"]`)) {
-      $(MEASURE.id).value = m; MEASURE.button.textContent = "Measure"; MEASURE = null; newCount();
-    }
+    else if (now - MEASURE.since > 0.7 * sr && m >= 28 && m <= 88) { const done = MEASURE.resolve; MEASURE = null; done(m); }
     return;
   }
   if (!s || performance.now() < REC.muteUntil) return;
